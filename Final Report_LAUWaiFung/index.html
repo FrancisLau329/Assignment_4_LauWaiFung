@@ -1,0 +1,833 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Man Shing & Wing Shing Photo Supplies</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-size: 16px;
+            background-color: #f97316;
+            color: #ffffff;
+        }
+        .navbar-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .product-card:hover .product-actions {
+            display: flex;
+        }
+        .product-actions {
+            display: none;
+            transition: all 0.3s ease;
+            margin-top: 0.5rem;
+        }
+        #cartPopup {
+            display: none;
+            position: fixed;
+            top: 10%;
+            right: 10%;
+            width: 300px;
+            background-color: #fb923c;
+            border: 1px solid #c2410c;
+            z-index: 1000;
+        }
+        .banner-container {
+            position: relative;
+            width: 100%;
+            overflow: hidden;
+            background-color: #fb923c;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .banner-slide {
+            width: 100%;
+            height: 48px;
+            object-fit: cover;
+            display: none;
+        }
+        .banner-slide.active {
+            display: block;
+            animation: fade 1.5s;
+        }
+        @keyframes fade {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @media (min-width: 768px) {
+            .banner-slide {
+                height: 256px;
+            }
+        }
+        .banner-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background-color: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: none;
+            padding: 10px;
+            cursor: pointer;
+            z-index: 5;
+        }
+        .banner-nav.prev {
+            left: 10px;
+        }
+        .banner-nav.next {
+            right: 10px;
+        }
+        .banner-nav:hover {
+            background-color: rgba(0, 0, 0, 0.8);
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 90vh;
+        }
+        .close-modal {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background-color: #fb923c;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-size: 1.5rem;
+        }
+        #searchFeedback {
+            background-color: #c2410c;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        #zoomBox {
+            position: fixed;
+            display: none;
+            z-index: 1000;
+            border: 2px solid #fff;
+            background: #f97316;
+            padding: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <!-- Navbar -->
+    <nav class="bg-orange-600 p-4 sticky top-0 z-10">
+        <div class="container mx-auto flex justify-between items-center">
+            <a href="#home"><img src="images/logo.png" alt="Wing Shing Photo Logo" class="h-10"></a>
+            <div class="flex items-center space-x-6">
+                <a href="#home" class="flex flex-col items-center hover:text-yellow-200">
+                    <i class="fas fa-home navbar-icon"></i>
+                    <span>Home</span>
+                </a>
+                <a href="#shop" class="flex flex-col items-center hover:text-yellow-200">
+                    <i class="fas fa-store navbar-icon"></i>
+                    <span>Shop</span>
+                </a>
+                <a href="#promotions" class="flex flex-col items-center hover:text-yellow-200">
+                    <i class="fas fa-star navbar-icon"></i>
+                    <span>Promotions</span>
+                </a>
+                <a href="#preorder" class="flex flex-col items-center hover:text-yellow-200">
+                    <i class="fas fa-box navbar-icon"></i>
+                    <span>Pre-order</span>
+                </a>
+                <a href="#about" class="flex flex-col items-center hover:text-yellow-200">
+                    <i class="fas fa-info-circle navbar-icon"></i>
+                    <span>About Us</span>
+                </a>
+                <a href="#blog" class="flex flex-col items-center hover:text-yellow-200">
+                    <i class="fas fa-blog navbar-icon"></i>
+                    <span>Blog</span>
+                </a>
+                <div class="relative">
+                    <input type="text" id="searchInput" placeholder="Search products..." class="bg-orange-700 text-white p-2 rounded">
+                    <div id="searchSuggestions" class="absolute bg-orange-700 w-full mt-1 rounded hidden"></div>
+                    <div id="searchHistory" class="absolute bg-orange-700 w-full mt-12 rounded hidden"></div>
+                </div>
+                <a href="#cart" class="flex flex-col items-center hover:text-yellow-200 relative" onclick="toggleCartPopup()">
+                    <i class="fas fa-shopping-cart navbar-icon"></i>
+                    <span>Cart</span>
+                </a>
+                <a href="#login" class="flex flex-col items-center hover:text-yellow-200">
+                    <i class="fas fa-user navbar-icon"></i>
+                    <span id="loginStatus">Login</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Cart Popup -->
+    <div id="cartPopup" class="p-4 rounded">
+        <h3 class="text-lg font-semibold mb-2">Your Cart</h3>
+        <div id="cartPopupItems" class="space-y-2"></div>
+        <button onclick="showSection('cart')" class="bg-yellow-400 text-black p-2 rounded mt-2 w-full hover:bg-yellow-500">View Full Cart</button>
+        <button onclick="toggleCartPopup()" class="text-red-400 mt-2">Close</button>
+    </div>
+
+    <!-- Breadcrumbs -->
+    <div class="container mx-auto py-2 px-4">
+        <div id="breadcrumbs" class="text-sm">
+            <a href="#home" class="text-yellow-200">Home</a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="container mx-auto flex-grow p-4">
+        <!-- Homepage -->
+        <section id="home" class="mb-8">
+            <!-- Promotions Banner Slideshow -->
+            <div class="banner-container">
+                <!-- Banner navigation arrows -->
+                <button class="banner-nav prev" onclick="changeSlide(-1)">&#10094;</button>
+                <button class="banner-nav next" onclick="changeSlide(1)">&#10095;</button>
+                
+                <img src="images/banner1.png" alt="Promotion Banner 1" class="banner-slide active">
+                <img src="images/banner2.png" alt="Promotion Banner 2" class="banner-slide">
+                <img src="images/banner3.png" alt="Promotion Banner 3" class="banner-slide">
+                <div class="text-center p-2">
+                    <h2 class="text-2xl font-bold mb-2">Exclusive Promotions!</h2>
+                    <p>Save up to 20% on Sigma lenses or get a free gift with select cameras!</p>
+                    <a href="#promotions" class="text-yellow-200 font-semibold">Shop Now</a>
+                </div>
+            </div>
+            <h1 class="text-3xl font-bold mb-4">Welcome to Wing Shing Photo</h1>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div class="bg-orange-700 p-4 rounded">
+                    <h2 class="text-xl font-semibold">New Posts</h2>
+                    <p>Discover the latest photography equipment.</p>
+                    <a href="#shop" class="text-yellow-200">Shop Now</a>
+                </div>
+                <div class="bg-orange-700 p-4 rounded">
+                    <h2 class="text-xl font-semibold">Featured Products</h2>
+                    <p>Explore our top picks for cameras and lenses.</p>
+                    <a href="#shop" class="text-yellow-200">View Featured</a>
+                </div>
+                <div class="bg-orange-700 p-4 rounded">
+                    <h2 class="text-xl font-semibold">Monthly Promotions</h2>
+                    <p>Check out our latest deals.</p>
+                    <a href="#promotions" class="text-yellow-200">View Promotions</a>
+                </div>
+                <!-- Featured Photo Box -->
+                <div class="bg-orange-700 p-4 rounded">
+                    <h2 class="text-xl font-semibold">Featured Photo</h2>
+                    <a href="#blog"><img src="images/FeaturedPhoto.png" alt="Featured Photo" class="mt-2 w-full h-48 object-cover rounded"></a>
+                    <p class="mt-2">Click to see more on our blog!</p>
+                </div>
+            </div>
+            <div id="videoContainer" class="mt-2">
+                <iframe width="100%" height="500" src="https://www.youtube.com/embed/jpD2byQ-PHw?enablejsapi=1" title="Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+            <!-- Email Subscription -->
+            <div class="bg-orange-700 p-4 rounded text-center">
+                <h2 class="text-xl font-semibold mb-2">Subscribe to Email</h2>
+                <p>Get the latest product news, exclusive discounts, and surprise gifts!</p>
+                <form class="mt-4">
+                    <input type="email" placeholder="Enter your email" class="bg-orange-600 text-white p-2 rounded w-full md:w-1/3">
+                    <button type="submit" class="bg-yellow-400 text-black p-2 rounded mt-2 hover:bg-yellow-500" onclick="alert('Subscribed successfully!')">Subscribe</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Shop Page -->
+        <section id="shop" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Shop Our Products</h1>
+            <div class="flex space-x-4 mb-4">
+                <select id="brandFilter" class="bg-orange-700 text-white p-2 rounded">
+                    <option value="">All Brands</option>
+                    <option value="sony">Sony</option>
+                    <option value="canon">Canon</option>
+                    <option value="nikon">Nikon</option>
+                    <option value="fujifilm">Fujifilm</option>
+                    <option value="sigma">Sigma</option>
+                </select>
+                <select id="categoryFilter" class="bg-orange-700 text-white p-2 rounded">
+                    <option value="">All Categories</option>
+                    <option value="camera">Camera</option>
+                    <option value="lens">Lens</option>
+                    <option value="accessory">Accessory</option>
+                </select>
+                <select id="priceFilter" class="bg-orange-700 text-white p-2 rounded">
+                    <option value="">All Prices</option>
+                    <option value="0-500">HK$0 - HK$500</option>
+                    <option value="501-1000">HK$501 - HK$1000</option>
+                    <option value="1001+">HK$1001+</option>
+                </select>
+                <select id="sortFilter" class="bg-orange-700 text-white p-2 rounded">
+                    <option value="">Sort By</option>
+                    <option value="price-asc">Price: Low to High</option>
+                    <option value="price-desc">Price: High to Low</option>
+                </select>
+                <button id="clearFilters" class="bg-yellow-400 text-black p-2 rounded hover:bg-yellow-500">Clear Filters</button>
+                </div>
+            <div id="productList" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- Search Results Page -->
+        <section id="search-results" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Search Results</h1>
+            <p id="searchFeedback" class="mb-4">Showing results for "<span id="searchQuery"></span>"</p>
+            <div id="searchProductList" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- Product Details Page -->
+        <section id="product-details" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Product Details</h1>
+            <div class="flex flex-col md:flex-row gap-4">
+                <img id="productImage" src="images/product-placeholder.jpg" alt="Product" class="w-full md:w-1/2 h-64 object-cover" onmouseover="showZoomedImage(this.src)" onmouseout="hideZoomedImage()">
+                <div class="md:w-1/2">
+                    <h2 id="productTitle" class="text-2xl font-semibold">Product Name</h2>
+                    <p id="productPrice">HK$999.99</p>
+                    <p id="productPoints">Earn 100 Points</p>
+                    <p id="productDescription">A high-performance product for professionals.</p>
+                    <p class="text-sm mt-2">This high-performance product is designed for both professional and enthusiast photographers, offering advanced features and exceptional quality for capturing stunning images.</p>
+                    <div class="flex space-x-4 mb-4">
+                        <select id="productColor" class="bg-orange-700 text-white p-2 rounded">
+                            <option value="black">Black</option>
+                            <option value="silver">Silver</option>
+                        </select>
+                        <select id="productSize" class="bg-orange-700 text-white p-2 rounded">
+                            <option value="standard">Standard</option>
+                            <option value="compact">Compact</option>
+                        </select>
+                    </div>
+                    <button onclick="addToCart(document.getElementById('productTitle').textContent)" class="bg-yellow-400 text-black p-2 rounded hover:bg-yellow-500">Add to Cart</button>
+                    <button onclick="addToWishlist(document.getElementById('productTitle').textContent)" class="bg-orange-600 text-white p-2 rounded hover:bg-orange-700">Add to Wishlist</button>
+                    <h3 class="text-xl font-semibold mt-4">Add-on Products</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-orange-700 p-4 rounded">
+                            <p>Camera Bag</p>
+                            <button onclick="addToCart('Camera Bag')" class="text-yellow-200">Add to Cart</button>
+                        </div>
+                    </div>
+                    <h3 class="text-xl font-semibold mt-4">Related Products</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-orange-700 p-4 rounded">
+                            <p>Related Product</p>
+                            <a href="#product-details" class="text-yellow-200">View Details</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cart Page -->
+        <section id="cart" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Shopping Cart</h1>
+            <div id="cartItems" class="space-y-4"></div>
+            <button onclick="proceedToCheckout()" class="bg-yellow-400 text-black p-2 rounded mt-4 hover:bg-yellow-500">Proceed to Checkout</button>
+        </section>
+
+        <!-- Successful Payment Page -->
+        <section id="payment-success" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Payment Successful</h1>
+            <p>Thank you for your purchase! Your order has been processed.</p>
+            <a href="#home" class="text-yellow-200">Return to Home</a>
+        </section>
+
+        <!-- Login Page -->
+        <section id="login" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Login</h1>
+            <div class="bg-orange-700 p-6 rounded w-full md:w-1/3 mx-auto">
+                <div class="mb-4">
+                    <label for="email" class="block mb-1">Email</label>
+                    <input type="email" id="email" class="bg-orange-600 text-white p-2 rounded w-full" placeholder="Enter your email">
+                </div>
+                <div class="mb-4">
+                    <label for="password" class="block mb-1">Password</label>
+                    <input type="password" id="password" class="bg-orange-600 text-white p-2 rounded w-full" placeholder="Enter your password">
+                </div>
+                <button onclick="login()" class="bg-yellow-400 text-black p-2 rounded w-full hover:bg-yellow-500">Login</button>
+                <p id="loginError" class="text-red-400 mt-2 hidden">Invalid email or password.</p>
+                <button onclick="alert('Logging in with Facebook...')" class="bg-blue-500 text-white p-2 rounded w-full mt-4 hover:bg-blue-600"><i class="fab fa-facebook-f mr-2"></i>Login with Facebook</button>
+                <button onclick="alert('Logging in with Google...')" class="bg-red-500 text-white p-2 rounded w-full mt-2 hover:bg-red-600"><i class="fab fa-google mr-2"></i>Login with Google</button>
+                <button onclick="alert('Register not implemented.')" class="bg-green-500 text-white p-2 rounded w-full mt-2 hover:bg-green-600">Register</button>
+            </div>
+        </section>
+
+        <!-- Error Page -->
+        <section id="error" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Error</h1>
+            <p>Sorry, something went wrong. Please try again.</p>
+            <a href="#home" class="text-yellow-200">Return to Home</a>
+            <div class="mt-4">
+                <input type="text" placeholder="Search again..." class="bg-orange-700 text-white p-2 rounded">
+            </div>
+        </section>
+
+        <!-- Promotions Page -->
+        <section id="promotions" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Monthly Promotions</h1>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-orange-700 p-4 rounded">
+                    <h2 class="text-xl font-semibold">Sigma Lens Discount</h2>
+                    <p>Save 20% on select Sigma lenses.</p>
+                    <a href="#shop" class="text-yellow-200">Shop Now</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pre-order Page -->
+        <section id="preorder" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Pre-order Products</h1>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-orange-700 p-4 rounded">
+                    <p>Fujifilm X100VI</p>
+                    <p>Deposit: HK$500</p>
+                    <a href="#product-details" class="text-yellow-200">View Details</a>
+                </div>
+                <div class="bg-orange-700 p-4 rounded">
+                    <p>Sigma 300-600mm f/4</p>
+                    <p>Deposit: HK$2000</p>
+                    <a href="#product-details" class="text-yellow-200">View Details</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- About Us Page -->
+        <section id="about" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">About Us</h1>
+            <p>Man Shing & Wing Shing Photo Supplies has been a trusted name in photography equipment for decades, offering top-quality cameras, lenses, and accessories in Hong Kong.</p>
+            <img src="images/about.png">
+        </section>
+
+        <section id="blog" class="mb-8 hidden">
+            <h1 class="text-3xl font-bold mb-4">Photography Blog</h1>
+            <p>Explore more photography tips and featured content here.</p>
+			<img src="images/FeaturedPhotod.png" >
+        </section>
+    </main>
+
+    <!-- Modal for YouTube Video -->
+    <div id="videoModal" class="modal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeVideoModal()">&times;</button>
+            <iframe id="youtubePlayer" width="560" height="315" src="" frameborder="0" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <!-- Zoom Box -->
+    <div id="zoomBox">
+        <img id="zoomImg" style="max-width: 400px; max-height: 400px;">
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-orange-600 p-4">
+        <div class="container mx-auto flex justify-between">
+            <div>
+                <p>Contact Us: <a href="tel:+85223962996" class="text-yellow-200">+852 2396 2996</a> (Man Shing)</p>
+                <p>Contact Us: <a href="tel:+85223966886" class="text-yellow-200">+852 2396 6886</a> (Wing Shing)</p>
+                <p>Address: Man Shing - 91-93 Garden Street, Mong Kok, Hong Kong</p>
+                <p>Address: Wing Shing - 55-57 Sai Yeung Choi Street, Mong Kok, Hong Kong</p>
+                <p>Hours: 10:30 AM - 9:00 PM (Daily)</p>
+                <p><a href="#store-locator" class="text-yellow-200">Store Locator</a></p>
+            </div>
+            <div class="flex space-x-4">
+                <a href="https://www.facebook.com/mswsphoto" class="text-yellow-200"><i class="fab fa-facebook"></i></a>
+                <a href="https://www.instagram.com/mswsphoto" class="text-yellow-200"><i class="fab fa-instagram"></i></a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const products = [
+            { id: 'fujifilm-xm5', name: 'Fujifilm X-M5', price: 6480, category: 'camera', brand: 'fujifilm', points: 648, image: 'images/FujifilmM5.jpg' },
+            { id: 'canon-eos-r50', name: 'Canon EOS R50', price: 6980, category: 'camera', brand: 'canon', points: 698, image: 'images/CanonEOSR50.png' },
+            { id: 'sony-alpha-7iv', name: 'Sony Alpha 7 IV', price: 24999, category: 'camera', brand: 'sony', points: 2499, image: 'images/SonyAlpha7.png' },
+            { id: 'nikon-z6ii', name: 'Nikon Z6 II', price: 19999, category: 'camera', brand: 'nikon', points: 1999, image: 'images/NikonZ6.png' },
+            { id: 'sigma-18-50mm', name: 'Sigma 18-50mm F2.8', price: 5650, category: 'lens', brand: 'sigma', points: 565, image: 'images/Sigma18.jpg' },
+            { id: 'sony-24-70mm', name: 'Sony FE 24-70mm Lens', price: 21999, category: 'lens', brand: 'sony', points: 2199, image: 'images/SonyLens.jpg' },
+            { id: 'canon-rf-50mm', name: 'Canon RF 50mm f/1.2L Lens', price: 22999, category: 'lens', brand: 'canon', points: 2299, image: 'images/CanonLens.jpg' },
+            { id: 'nikon-z-35mm', name: 'Nikon NIKKOR Z 35mm Lens', price: 8499, category: 'lens', brand: 'nikon', points: 849, image: 'images/NikonLens.png' },
+            { id: 'fujifilm-xf-16mm', name: 'Fujifilm XF 16mm Lens', price: 9999, category: 'lens', brand: 'fujifilm', points: 999, image: 'images/FujifilmLens.jpg' },
+            { id: 'manfrotto-tripod', name: 'Manfrotto Tripod', price: 1999, category: 'accessory', brand: 'other', points: 199, image: 'images/ManfrottoTripod.jpg' },
+            { id: 'peak-design-bag', name: 'Peak Design Camera Bag', price: 1299, category: 'accessory', brand: 'other', points: 129, image: 'images/Bag.jpg' }
+        ];
+
+        // State
+        let cart = [];
+        let searchHistory = [];
+        let isLoggedIn = false;
+        let slideIndex = 0;
+
+        // Navigation and Breadcrumbs
+        function updateBreadcrumbs(page) {
+            const breadcrumbs = document.getElementById('breadcrumbs');
+            breadcrumbs.innerHTML = `<a href="#home" class="text-yellow-200">Home</a>`;
+            if (page !== 'home') {
+                breadcrumbs.innerHTML += ` > <a href="#${page}" class="text-yellow-200">${page.charAt(0).toUpperCase() + page.slice(1)}</a>`;
+            }
+        }
+
+        function showSection(sectionId) {
+            document.querySelectorAll('section').forEach(section => section.classList.add('hidden'));
+            document.getElementById(sectionId).classList.remove('hidden');
+            updateBreadcrumbs(sectionId);
+            document.getElementById('cartPopup').style.display = 'none';
+            closeVideoModal();
+            
+            // If showing shop section, ensure products are loaded
+            if (sectionId === 'shop') {
+                updateProductList();
+            }
+        }
+
+        // Handle navigation
+        window.addEventListener('hashchange', () => {
+            const section = window.location.hash.slice(1) || 'home';
+            showSection(section);
+        });
+
+        // Initial page load
+        window.addEventListener('DOMContentLoaded', () => {
+            const section = window.location.hash.slice(1) || 'home';
+            showSection(section);
+            updateProductList(); // Initialize product list on page load
+        });
+
+        // Banner manual navigation
+        function changeSlide(n) {
+            const slides = document.getElementsByClassName('banner-slide');
+            slides[slideIndex].classList.remove('active');
+            slideIndex = (slideIndex + n + slides.length) % slides.length;
+            slides[slideIndex].classList.add('active');
+        }
+
+        // Banner automatic slideshow
+        function showSlides() {
+            const slides = document.getElementsByClassName('banner-slide');
+            for (let i = 0; i < slides.length; i++) {
+                slides[i].classList.remove('active');
+            }
+            slideIndex++;
+            if (slideIndex >= slides.length) { slideIndex = 0; }
+            slides[slideIndex].classList.add('active');
+        }
+
+        // Start the automatic slideshow
+        setInterval(showSlides, 5000);
+
+        // Search Functionality
+        const searchInput = document.getElementById('searchInput');
+        const searchSuggestions = document.getElementById('searchSuggestions');
+        const searchHistoryDiv = document.getElementById('searchHistory');
+        searchInput.addEventListener('focus', () => {
+            if (searchHistory.length > 0) {
+                searchHistoryDiv.innerHTML = '';
+                searchHistory.forEach(query => {
+                    const div = document.createElement('div');
+                    div.className = 'p-2 hover:bg-orange-600 cursor-pointer';
+                    div.textContent = query;
+                    div.onclick = () => {
+                        searchInput.value = query;
+                        searchHistoryDiv.classList.add('hidden');
+                        performSearch(query);
+                    };
+                    searchHistoryDiv.appendChild(div);
+                });
+                searchHistoryDiv.classList.remove('hidden');
+            }
+        });
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value.toLowerCase();
+            searchSuggestions.innerHTML = '';
+            searchHistoryDiv.classList.add('hidden');
+            if (query) {
+                const suggestions = products.filter(p => p.name.toLowerCase().includes(query)).slice(0, 3);
+                suggestions.forEach(s => {
+                    const div = document.createElement('div');
+                    div.className = 'p-2 hover:bg-orange-600 cursor-pointer';
+                    div.textContent = s.name;
+                    div.onclick = () => {
+                        searchInput.value = s.name;
+                        searchSuggestions.classList.add('hidden');
+                        performSearch(s.name);
+                    };
+                    searchSuggestions.appendChild(div);
+                });
+                searchSuggestions.classList.remove('hidden');
+            } else {
+                searchSuggestions.classList.add('hidden');
+            }
+        });
+
+        function performSearch(query) {
+            if (query && !searchHistory.includes(query)) {
+                searchHistory.unshift(query);
+                if (searchHistory.length > 5) searchHistory.pop();
+            }
+            showSection('search-results');
+            const searchFeedback = document.getElementById('searchFeedback');
+            const searchProductList = document.getElementById('searchProductList');
+            searchProductList.innerHTML = '';
+            document.getElementById('searchQuery').textContent = query;
+            const results = products.filter(p => p.name.toLowerCase().includes(query.toLowerCase()) || p.brand.toLowerCase().includes(query.toLowerCase()) || p.category.toLowerCase().includes(query.toLowerCase()));
+            if (results.length === 0) {
+                searchFeedback.textContent = 'No results found for "' + query + '"';
+                return;
+            }
+            searchFeedback.textContent = 'Showing results for "' + query + '"';
+            results.forEach(product => {
+                const div = document.createElement('div');
+                div.className = 'product-card bg-orange-700 p-4 rounded relative';
+                div.innerHTML = `
+                    <img src="${product.image}" alt="${product.name}" class="w-full h-48 object-cover mb-2" onmouseover="showZoomedImage(this.src)" onmouseout="hideZoomedImage()">
+                    <h3 class="text-lg font-semibold">${product.name}</h3>
+                    <p>HK$${product.price}</p>
+                    <p>Earn ${product.points} Points</p>
+                    <div class="product-actions flex space-x-2">
+                        <button onclick="addToCart('${product.name}')" class="bg-yellow-400 text-black p-2 rounded hover:bg-yellow-500">Add to Cart</button>
+                        <button onclick="viewDetails('${product.id}')" class="bg-orange-600 text-white p-2 rounded hover:bg-orange-700">View Details</button>
+                        <button onclick="addToWishlist('${product.name}')" class="bg-orange-600 text-white p-2 rounded hover:bg-orange-700">Wishlist</button>
+                    </div>
+                `;
+                searchProductList.appendChild(div);
+            });
+        }
+
+        // Product Filtering
+        document.getElementById('brandFilter').addEventListener('change', updateProductList);
+        document.getElementById('categoryFilter').addEventListener('change', updateProductList);
+        document.getElementById('priceFilter').addEventListener('change', updateProductList);
+        document.getElementById('sortFilter').addEventListener('change', updateProductList);
+        document.getElementById('clearFilters').addEventListener('click', () => {
+            document.getElementById('brandFilter').value = '';
+            document.getElementById('categoryFilter').value = '';
+            document.getElementById('priceFilter').value = '';
+            document.getElementById('sortFilter').value = '';
+            updateProductList();
+        });
+
+        function updateProductList() {
+            const brand = document.getElementById('brandFilter').value;
+            const category = document.getElementById('categoryFilter').value;
+            const price = document.getElementById('priceFilter').value;
+            const sort = document.getElementById('sortFilter').value;
+            let filteredProducts = [...products];
+            if (brand) filteredProducts = filteredProducts.filter(p => p.brand === brand);
+            if (category) filteredProducts = filteredProducts.filter(p => p.category === category);
+            if (price) {
+                const [min, max] = price.split('-').map(Number);
+                filteredProducts = filteredProducts.filter(p => (max ? p.price >= min && p.price <= max : p.price >= min));
+            }
+            if (sort) {
+                filteredProducts.sort((a, b) => {
+                    if (sort === 'price-asc') return a.price - b.price;
+                    if (sort === 'price-desc') return b.price - a.price;
+                    return 0;
+                });
+            }
+            const productList = document.getElementById('productList');
+            productList.innerHTML = '';
+            filteredProducts.forEach(product => {
+                const div = document.createElement('div');
+                div.className = 'product-card bg-orange-700 p-4 rounded relative';
+                div.innerHTML = `
+                    <img src="${product.image}" alt="${product.name}" class="w-full h-48 object-cover mb-2" onmouseover="showZoomedImage(this.src)" onmouseout="hideZoomedImage()">
+                    <h3 class="text-lg font-semibold">${product.name}</h3>
+                    <p>HK$${product.price}</p>
+                    <p>Earn ${product.points} Points</p>
+                    <div class="product-actions flex space-x-2">
+                        <button onclick="addToCart('${product.name}')" class="bg-yellow-400 text-black p-2 rounded hover:bg-yellow-500">Add to Cart</button>
+                        <button onclick="viewDetails('${product.id}')" class="bg-orange-600 text-white p-2 rounded hover:bg-orange-700">View Details</button>
+                        <button onclick="addToWishlist('${product.name}')" class="bg-orange-600 text-white p-2 rounded hover:bg-orange-700">Wishlist</button>
+                    </div>
+                `;
+                productList.appendChild(div);
+            });
+        }
+
+        // Cart Functionality
+        function toggleCartPopup() {
+            const cartPopup = document.getElementById('cartPopup');
+            cartPopup.style.display = cartPopup.style.display === 'block' ? 'none' : 'block';
+            updateCartPopup();
+        }
+
+        function addToCart(productName) {
+            if (!isLoggedIn && productName !== 'Fujifilm X-M5') {
+                alert('Please log in to add items to your cart.');
+                showSection('login');
+                return;
+            }
+            cart.push(productName);
+            alert(`${productName} has been added to your cart!`);
+            updateCart();
+            updateCartPopup();
+        }
+
+        function addToWishlist(productName) {
+            alert(`${productName} has been added to your wishlist!`);
+        }
+
+        function removeFromCart(productName) {
+            cart = cart.filter(item => item !== productName);
+            updateCart();
+            updateCartPopup();
+        }
+
+        function updateCart() {
+            const cartItems = document.getElementById('cartItems');
+            cartItems.innerHTML = '';
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<p>Your Shopping Cart is empty.</p>';
+                return;
+            }
+            cart.forEach(item => {
+                const product = products.find(p => p.name === item);
+                const div = document.createElement('div');
+                div.className = 'bg-orange-700 p-4 rounded flex justify-between items-center';
+                div.innerHTML = `
+                    <p>${item} - HK$${product ? product.price : 9999}</p>
+                    <p>Earn ${product ? product.points : 999} Points</p>
+                    <input type="number" value="1" min="1" class="w-16 bg-orange-600 text-white p-1 rounded">
+                    <button onclick="removeFromCart('${item}')" class="text-red-400">Remove</button>
+                `;
+                cartItems.appendChild(div);
+            });
+        }
+
+        function updateCartPopup() {
+            const cartPopupItems = document.getElementById('cartPopupItems');
+            cartPopupItems.innerHTML = '';
+            if (cart.length === 0) {
+                cartPopupItems.innerHTML = '<p>Your Shopping Cart is empty.</p>';
+                return;
+            }
+            cart.forEach(item => {
+                const product = products.find(p => p.name === item);
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-center';
+                div.innerHTML = `
+                    <p>${item}</p>
+                    <p>HK$${product ? product.price : 9999}</p>
+                `;
+                cartPopupItems.appendChild(div);
+            });
+        }
+
+        function proceedToCheckout() {
+            if (cart.length === 0) {
+                alert('Your cart is empty. Add items before checkout.');
+                return;
+            }
+            showSection('payment-success');
+            cart = [];
+            updateCart();
+        }
+
+        // Product Details
+        function viewDetails(productId) {
+            const product = products.find(p => p.id === productId);
+            if (product) {
+                document.getElementById('productImage').src = product.image;
+                document.getElementById('productTitle').textContent = product.name;
+                document.getElementById('productPrice').textContent = 'HK$' + product.price;
+                document.getElementById('productPoints').textContent = 'Earn ' + product.points + ' Points';
+                document.getElementById('productDescription').textContent = 'A high-performance ' + product.category + ' for professionals.';
+                showSection('product-details');
+            }
+        }
+
+        // Login Functionality
+        function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            if (email && password) {
+                isLoggedIn = true;
+                document.getElementById('loginStatus').textContent = 'Logout';
+                showSection('home');
+                alert('Login successful!');
+            } else {
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        }
+
+        // Video Modal
+        document.getElementById('playVideo').addEventListener('click', () => {
+            document.getElementById('videoModal').style.display = 'flex';
+            document.getElementById('youtubePlayer').src = 'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1';
+        });
+
+        function closeVideoModal() {
+            document.getElementById('videoModal').style.display = 'none';
+            document.getElementById('youtubePlayer').src = '';
+        }
+
+        // Image Zoom Functionality
+        document.addEventListener('mousemove', function(e) {
+            var zoomBox = document.getElementById('zoomBox');
+            if (zoomBox.style.display === 'block') {
+                zoomBox.style.left = (e.pageX + 15) + 'px';
+                zoomBox.style.top = (e.pageY + 15) + 'px';
+            }
+        });
+
+        function showZoomedImage(src) {
+            document.getElementById('zoomImg').src = src;
+            document.getElementById('zoomBox').style.display = 'block';
+        }
+
+        function hideZoomedImage() {
+            document.getElementById('zoomBox').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
